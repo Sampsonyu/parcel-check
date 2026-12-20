@@ -58,6 +58,10 @@ With n parcels, each search visits at most n squared edges. At most 2n searches 
 
 ## Test coverage and AI use
 
-The tests compare the solver with direct enumeration of all permutations on all 66,066 square binary graphs of sizes 1 through 4. They also verify the shortage sets and the alternate assignments. Separate cases exercise reordered rows, tied times, malformed records, impossible windows, duplicate IDs, input limits and a dense 96-row batch. Exhaustive coverage stops at size four.
+The tests enumerate every assignment for all 66,066 square binary graphs with one to four parcels and the same number of scans. They check each verdict, including the alternative assignments and the sets that prove a shortage.
+
+A second check starts with CSV. It tries all 5,832 three-parcel batches whose window endpoints and scan times come from 00:00, 10:09 and 23:59. The test computes the expected candidates from numeric indices before comparing them with the parsed results. These batches can produce the same graphs as the first check.
+
+At the 96-parcel limit, one test forces 95 parcels to change scans to accommodate the last parcel. Closing one window a minute earlier makes the whole batch impossible. Other tests cover a dense batch, reordered rows, tied times, malformed records, duplicate IDs and input limits. Exhaustive graph coverage stops at size four.
 
 OpenAI Codex proposed the reconstruction problem, wrote the solver, interface, build script, tests and these notes, and ran the checks with synthetic data. AI plays no role at runtime.
