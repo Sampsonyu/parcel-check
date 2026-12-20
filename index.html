@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Parcel Check · Scan reconciliation</title>
+<style>
+* {box-sizing:border-box}
+:root {--ink:#182e32;--paper:#f6f5ef;--line:#d7ded8;--teal:#12665b;--leaf:#c2f0cf;--amber:#ffe3a6}
+body {margin:0;color:var(--ink);background:var(--paper);font:16px/1.5 system-ui,sans-serif}
+main {max-width:1080px;margin:auto;padding:0 clamp(16px,4vw,44px) 36px}
+header,nav,.brand,.breakdown {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header {justify-content:space-between;border-bottom:1px solid #cbd2cb;padding:18px 0}
+.brand {font-size:19px;letter-spacing:-.6px;font-weight:780}
+small,time,code,.label,textarea {font:600 13px/1.5 ui-monospace,monospace}
+small,.label {font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#536667}
+h1 {font-size:clamp(29px,5vw,48px);letter-spacing:-.05em;line-height:1.1;margin:32px 0 10px}
+p {margin:8px 0 14px;max-width:76ch}
+.intro {color:#4c6364;font-size:17px}
+h2 {line-height:1.2;font-size:23px;letter-spacing:-.03em;margin:4px 0 10px}
+button,summary {cursor:pointer;font:inherit;font-weight:650;font-size:14px}
+button {background:transparent;border:1px solid #bac7c2;padding:9px 14px;border-radius:8px;color:inherit}
+:focus-visible {outline:3px solid #a24e10;outline-offset:2px}
+button:hover {border-color:var(--ink);background:#ebede6}
+button[aria-pressed=true],#run {background:var(--ink);color:white;border-color:var(--ink)}
+nav {gap:7px;margin:22px 0 12px}
+nav .label {margin-right:8px}
+details {border-block:1px solid var(--line);margin-bottom:20px}
+summary {padding:12px 0;color:var(--teal)}
+.inputs,.work {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+textarea {display:block;width:100%;height:165px;min-height:100px;padding:12px;border-radius:9px;margin:6px 0;
+  font-weight:500;color:var(--ink);background:#fffefa;border:1px solid #b8c4be;resize:vertical;white-space:pre;overflow:auto}
+#run {margin-bottom:18px}
+#status {margin:0 0 14px;font-weight:700;font-variant-numeric:tabular-nums}
+.work {grid-template-columns: minmax(0,0.9fr) minmax(0,1.1fr);align-items:start}
+#rows {max-height:520px;overflow:auto;padding:3px 4px 3px 3px;display:grid;gap:8px}
+#rows button {text-align:left;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:12px 15px}
+#rows b {display:block;font-size:16px;overflow-wrap:anywhere}
+time {opacity:.85;font-size:12px}
+.badge {display:inline-block;border-radius:5px;background:var(--amber);color:#69460d;font-size:12px;font-weight:700;padding:5px 9px;align-self:center}
+.sure {background:var(--leaf);color:#104d40}
+article {background:white;border:1px solid var(--line);border-radius:14px;padding:clamp(15px,3vw,26px);overflow-wrap:anywhere}
+article .label {color:var(--teal)}
+table {width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed;font-variant-numeric:tabular-nums}
+th,td {border-bottom:1px solid #e4e9e4;padding:8px;text-align:left;overflow-wrap:anywhere}
+th {font-size:12px;font-weight:650;color:#496361}
+tr.pick {background:#dbf4e2;font-weight:750}
+tr.swap {background:#fff0d1}
+td time {display:block}
+#why {margin:15px 0 0;padding:12px 14px;background:#f3f6f0;border-radius:7px;font-size:14px}
+#why p {margin:5px 0}
+.alert {background:#fff0d1;color:#603c0a;padding:15px 18px;overflow-wrap:anywhere;border-radius:8px}
+[hidden] {display:none!important}
+footer {margin-top:24px;padding-top:13px;color:#556768;border-top:1px solid var(--line);font-size:13px}
+@media(max-width:730px){
+ .inputs,.work {grid-template-columns:minmax(0,1fr);gap:12px}
+ #rows {max-height:200px}
+ #rows button {padding:8px 12px}
+ h1 {margin-top:22px}
+ nav .label {width:100%}
+ nav button {padding:8px;font-size:13px}
+ header small {font-size:10px}
+}
+</style>
+<main>
+<header>
+ <div class="brand"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 34 34">
+  <rect width="34" height="34" rx="9" fill="#183b38"/><path d="M6 12 17 6l11 6-11 6Z" fill="#c2f0cf"/>
+  <path d="M6 14l10 5.5V29L6 23Z" fill="#77bf99"/><path d="M18 20l3 3 7-7" fill="none" stroke="#c2f0cf" stroke-width="2.3"/>
+ </svg>Parcel Check</div>
+ <small>Offline · One dock · One day</small>
+</header>
+<h1>Which scan belongs to which box?</h1>
+<p class="intro">The scanner lost the parcel IDs. Each box was scanned once during its time window. Find the pairs that hold up in every possible reconstruction.</p>
+<nav aria-label="Sample data">
+ <span class="label">Try a batch</span>
+ <button data-case="mixed">Overlapping</button><button data-case="unique">Unique</button><button data-case="short">Conflict</button>
+</nav>
+<details id="editor">
+ <summary>View or edit both CSV sheets</summary>
+ <div class="inputs">
+  <label>Parcel windows<textarea id="parcels" wrap="off" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea></label>
+  <label>Scan events<textarea id="scans" wrap="off" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea></label>
+ </div>
+ <p>Keep the headers. Use 1–96 rows per sheet, with unique IDs of 1–24 letters (A–Z, a–z), digits, hyphens or underscores. IDs are case sensitive. Use HH:MM on one day, inclusive at both ends. Omit quotes, spaces and blank lines.</p>
+ <button id="run">Check this batch</button>
+</details>
+<div id="status" role="status"></div>
+<div id="alert" class="alert" role="alert" hidden></div>
+<section class="work" id="work" hidden>
+ <div>
+  <div class="label">Pick a parcel to see why</div>
+  <div id="rows"></div>
+ </div>
+ <article id="report" aria-live="polite"></article>
+</section>
+<footer>A pair is certain only under the one-scan rule. If a scan was lost, duplicated or recorded on a different clock, check the source logs first. This page runs locally and sends no data.</footer>
+</main>
+<script src="match.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const samples = {
+  mixed: ['Box-A,09:00,09:09\nBox-B,09:00,09:06\nBox-C,09:00,09:06\nBox-D,09:09,09:19\nBox-E,09:09,09:19',
+          'S1,09:02\nS2,09:05\nS3,09:09\nS4,09:13\nS5,09:19'],
+  unique: ['Box-A,08:45,09:15\nBox-B,09:00,09:10\nBox-C,09:09,09:10',
+           'S1,08:55\nS2,09:03\nS3,09:09'],
+  short: ['Box-A,09:00,09:03\nBox-B,09:00,09:05\nBox-C,09:04,09:30',
+          'S1,09:01\nS2,09:09\nS3,09:12']
+};
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+function shortage(result, witness) {
+  const parcels = witness.parcels.map(i => result.parcels[i].id);
+  const scans = witness.scans.map(i => result.scans[i].id);
+  const need = parcels.length === 1 ? ' needs one scan. ' : ' need ' + parcels.length + ' distinct scans. ';
+  const have = scans.length === 1 ? 'Only ' + scans[0] + ' fits.' :
+    scans.length ? 'Only ' + scans.length + ' fit (' + scans.join(', ') + ').' : 'None fit.';
+  return parcels.join(', ') + need + have;
+}
+function select(result, pick) {
+  const {parcels, scans, base, checks, edges} = result;
+  const {proof, alternative} = checks[pick];
+  const box = parcels[pick].id;
+  const first = scans[base[pick]].id;
+  const report = $('report');
+  [...$('rows').children].forEach((button,i) => button.setAttribute('aria-pressed', String(i === pick)));
+  report.replaceChildren(el('div',proof ? 'Certain · forced pair' : 'Ambiguous · hold for review','label'),
+    el('h2',proof ? box + ' must be ' + first : box + ' has at least two fits'),
+    el('p',proof ? (edges[pick].length === 1 ? 'Just one scan falls within this window.' :
+      'Only one of the ' + edges[pick].length + ' scans in this window works for the whole batch.') :
+      'Both columns fit every time window. The highlighted rows change. Neither column is a final assignment.'));
+  const table = el('table');
+  const head = el('tr');
+  head.append(el('th','Parcel'),el('th',proof ? 'One valid fit' : 'Option 1'));
+  if (alternative) head.append(el('th','Option 2'));
+  table.append(head);
+  parcels.forEach((parcel,i) => {
+    const row = el('tr');
+    if (i === pick) row.className = 'pick';
+    else if (alternative && alternative[i] !== base[i]) row.className = 'swap';
+    row.append(el('td',parcel.id));
+    for (const plan of alternative ? [base, alternative] : [base]) {
+      const scan = scans[plan[i]];
+      const cell = el('td',scan.id);
+      cell.append(el('time',scan.time));
+      row.append(cell);
+    }
+    table.append(row);
+  });
+  const note = el('div');
+  note.id = 'why';
+  if (proof) {
+    note.append(el('b','What if we rule out ' + box + ' → ' + first + '?'), el('p',shortage(result,proof)),
+      el('p','That rules out every plan without this pair. Other rows may still be ambiguous.'));
+  } else {
+    note.append(el('b','Which evidence would help?'),el('p','Check a second source for ' + box +
+      ', such as a dock receipt. Choosing the earliest time alone could assign the wrong parcel.'));
+  }
+  report.append(table,note);
+}
+function clearReport() {
+  $('work').hidden = true;
+  $('alert').hidden = true;
+  $('rows').replaceChildren();
+  $('report').replaceChildren();
+}
+function render(sample) {
+  clearReport();
+  document.querySelectorAll('[data-case]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.case === sample)));
+  let result;
+  try { result = reconcile($('parcels').value,$('scans').value); }
+  catch (error) {
+    $('status').textContent = 'Input needs a correction';
+    $('alert').textContent = error.message;
+    $('alert').hidden = false;
+    return;
+  }
+  if (result.conflict) {
+    $('status').textContent = 'No complete match';
+    $('alert').textContent = shortage(result,result.conflict) + ' Check the logs before assigning any scans.';
+    $('alert').hidden = false;
+    return;
+  }
+  const certain = result.checks.filter(row => row.proof).length;
+  const n = result.parcels.length;
+  $('status').textContent = n+(n===1 ? ' parcel' : ' parcels')+'   ·   '+certain+' certain   ·   '+(n-certain)+' ambiguous';
+  result.parcels.forEach((p,i) => {
+    const button = el('button');
+    const name = el('div');
+    name.append(el('b',p.id),el('time',p.start+' – '+p.end));
+    const sure = result.checks[i].proof;
+    button.append(name,el('span',sure ? 'Certain' : 'Ambiguous',sure ? 'badge sure' : 'badge'));
+    button.onclick = () => select(result,i);
+    $('rows').append(button);
+  });
+  $('work').hidden = false;
+  select(result,0);
+}
+function useSample(key) {
+  const [p,s] = samples[key];
+  $('parcels').value = 'parcel,from,to\n'+p;
+  $('scans').value = 'scan,time\n'+s;
+  render(key);
+}
+for (const button of document.querySelectorAll('[data-case]')) button.onclick = () => useSample(button.dataset.case);
+for (const id of ['parcels','scans']) $(id).oninput = () => {
+  clearReport();
+  document.querySelectorAll('[data-case]').forEach(b => b.setAttribute('aria-pressed','false'));
+  $('status').textContent = 'Inputs changed. Check the batch to see fresh results.';
+};
+$('run').onclick = () => render();
+useSample('mixed');
+</script>
+</html>
